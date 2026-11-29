@@ -21,7 +21,6 @@ module load mpi4py/4.0.3-python-3.12.11-openmpi-5.0.8
 # IMPLEMENTATIONS
 # --------------------------------------------------
 IMPLEMENTATIONS=(
-    sendrecv_implementation.py,
     hybrid_decomb.py
 )
 
@@ -29,8 +28,8 @@ IMPLEMENTATIONS=(
 # PARAMETERS
 # --------------------------------------------------
 ### FOR WEAK
-PROCESS_COUNTS=(2 4 8)
-N_VALUES=(800)
+PROCESS_COUNTS=(1)
+N_VALUES=(8 10 12 16 20 24 28 32 48 64 80 96 104 112 120 128 160 200 256 300 400)
 # for p in "${PROCESS_COUNTS[@]}"; do
 #     N_VALUES+=("$(python3 -c "print(round(48 * $p ** (1/3)))")")
 # done
@@ -44,9 +43,9 @@ N_VALUES=(800)
 #     N_VALUES+=("$STRONG_N")
 # done
 ###
-CPU_PER_RANK = 2
-MAX_ITER_VALUES=(50 100 200 300 400)
-TOLERANCE_VALUES=(10e-15)
+CPU_PER_RANK=1
+MAX_ITER_VALUES=(500)
+TOLERANCE_VALUES=(0)
 INIT_VALUE_VALUES=(0)
 PLOT_VALUES=(False)
 
@@ -104,13 +103,14 @@ for script in "${IMPLEMENTATIONS[@]}"; do
                             echo "  Plot:           $plot"
                             echo "  Output:         $CSV_PATH"
 
-                            DECOMB_DIM=0
-                            DECOMB_AXES=0,0
+                            DECOMB_DIM=2
+                            DECOMB_AXES=1:2
 
                             bsub \
                                 -J "numerical" \
                                 -n "$np" \
-                                -R "span[ptile=24]" \
+                                -R "span[ptile=24] select[model == XeonE5_2650v4]"
+                                -n 1 \
                                 -oo "${LOG_DIR}/${LOG_NAME}.out" \
                                 -eo "${LOG_DIR}/${LOG_NAME}.err" \
                                 -env "SCRIPT_NAME=$script,NP=$np,N=$n,MAX_ITER=$max_iter,TOLERANCE=$tolerance,INIT_VALUE=$init_value,PLOT=$plot,RUN_ID=$RUN_ID,CSV_NAME=$CSV_NAME,SOLUTION_PATH=$SOLUTION_PATH,DECOMB_DIM=$DECOMB_DIM,DECOMB_AXES=$DECOMB_AXES,CPU_PER_RANK=$CPU_PER_RANK" \

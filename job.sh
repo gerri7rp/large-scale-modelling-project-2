@@ -56,7 +56,10 @@ echo "Solution path:  $SOLUTION_PATH"
 # --------------------------------------------------
 # RUN
 # --------------------------------------------------
-mpirun -np "$NP" // "$CPU_PER_RANK" python3 "$FILE_PATH" \
+# bsub -env splits on commas, so submit_all.sh passes axes as "1:2"; turn it back into "1,2"
+DECOMB_AXES="${DECOMB_AXES//:/,}"
+
+mpirun -np $((NP / CPU_PER_RANK)) --map-by slot:PE=$CPU_PER_RANK -x NUMBA_NUM_THREADS=$CPU_PER_RANK python3 "$FILE_PATH" \
     "$N" "$MAX_ITER" "$TOLERANCE" "$INIT_VALUE" "$PLOT" "$CSV_PATH" "$DECOMB_DIM" "$DECOMB_AXES" "$CPU_PER_RANK"
 
 STATUS=$?

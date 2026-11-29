@@ -176,6 +176,11 @@ def main(N, MAX_ITER, TOLERANCE, INIT_VALUE, PLOT, DECOMB_DIM,
     convergence_hist = []
     u_new = np.zeros_like(u_curr)
 
+
+    # Warm-up: trigger Numba JIT compilation before timing starts
+    jacobi_iteration(u_curr, u_new, source)
+    u_new[:] = 0
+
     t0 = perf_counter()
     comm_time = 0
     for i in range(MAX_ITER):

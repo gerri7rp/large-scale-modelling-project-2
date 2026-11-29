@@ -1,3 +1,5 @@
+import numba
+from numba import jit, prange
 import mpi4py.MPI as MPI
 import numpy as np
 import sys
@@ -5,8 +7,6 @@ from sys import argv
 from math import prod
 from pathlib import Path
 from time import perf_counter
-import numba
-from numba import jit, prange
 import os
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  
@@ -15,7 +15,6 @@ from utils.datatypes import get_datatypes_all
 from implementations.sequential import plot_convergence
 from utils.benchmark import save_and_validate_results
 
-numba.set_num_threads(8)
 def calculate_slice_shape(N, dims, rank):
     shape = []
     for d in range(3):
@@ -76,11 +75,11 @@ def sendrecv_sliceedges(u_curr_slice, neighbors, dim2datatype, dims, comm):
             recvbuf=[u_curr_slice, 1, r_recv], source=right_rank
         )
 
-@jit(paralell=True)
+@jit(parallel=True)
 def jacobi_iteration(u, u_new, source):
     # Get dimensions
     Nx,Ny,Nz = u.shape
-    max_val = 0
+    max_val = 0.0
 
     for x in prange(1, Nx - 1):  # Optimal for-loop arangement to minimize chache misses
         for y in range(1, Ny - 1):
@@ -122,7 +121,7 @@ def write_results_to_file(comm, u_curr, global_idx, N, solution_path):
         filetype.Free()
 
 def main(N, MAX_ITER, TOLERANCE, INIT_VALUE, PLOT, DECOMB_DIM,
-         DECOMB_AXES, solution_path):
+         DECOMB_AXES):
     # Setup communication
     comm = MPI.COMM_WORLD.Clone()
     size = comm.size
@@ -168,6 +167,10 @@ def main(N, MAX_ITER, TOLERANCE, INIT_VALUE, PLOT, DECOMB_DIM,
 
     convergence_hist = []
     u_new = np.zeros_like(u_curr)
+
+    # Warm-up: trigger Numba JIT compilation before timing starts
+    jacobi_iteration(u_curr, u_new, source)
+    u_new[:] = 0
 
     t0 = perf_counter()
     comm_time = 0
@@ -219,37 +222,22 @@ def main(N, MAX_ITER, TOLERANCE, INIT_VALUE, PLOT, DECOMB_DIM,
     
 
 if __name__ == "__main__":
-    N = 100
-    MAX_ITER = 10000
-    TOLERANCE = 10e-5
-    INIT_VALUE = 10
-    PLOT = True
-    DECOMB_DIM = 3
-    DECOMB_AXES = [0,1,2]
-    solution_path = "results/solutions/my.bin"
-    csv_path = None
+    try:
+        N, MAX_ITER, TOLERANCE, INIT_VALUE, PLOT, CSV_PATH, DECOMB_DIM, DECOMB_AXES = get_run_parameters()
+    except:
+        print("Error parsing command line arguments. Using default values.")
 
-    argv = sys.argv[1:]
-    if len(argv) == 9:
-        N = int(argv[0])
-        MAX_ITER = int(argv[1])
-        TOLERANCE = float(argv[2])
-        INIT_VALUE = int(argv[3])
-        PLOT = argv[4].lower() == "true"
-        solution_path = Path(argv[5])
-        csv_path = Path(argv[6])
-        DECOMB_DIM = int(argv[7])
-        DECOMB_AXES = [int(axis) for axis in argv[8].split(",")]
+    # 9th argument = CPU_PER_RANK from submit_all.sh (job.sh passes it last); default 1 thread
+    THREADS = int(sys.argv[9]) if len(sys.argv) > 9 else 1
+    numba.set_num_threads(THREADS)
 
 
     RUN_ID = os.environ.get("RUN_ID", "manual-run")
-    if MPI.COMM_WORLD.rank == 0:
-        solution_path.parent.mkdir(parents=True, exist_ok=True)
+
     MPI.COMM_WORLD.Barrier()
     rank, size, time, n_iter, flops, lops, comm_time = main(
         N, MAX_ITER, TOLERANCE, INIT_VALUE, PLOT,
-        DECOMB_DIM, DECOMB_AXES, solution_path,
-    )
+        DECOMB_DIM, DECOMB_AXES,     )
 
     comm = MPI.COMM_WORLD
     times = np.zeros(size, dtype=np.float64) if rank == 0 else None
@@ -265,7 +253,7 @@ if __name__ == "__main__":
     if rank == 0:
         jacobi_time_array = times - all_comm_times
         save_and_validate_results(
-            csv_path=csv_path,
+            csv_path=CSV_PATH,
             run_type=f"{Path(__file__).stem}_DIM{DECOMB_DIM}_AXES{'-'.join(map(str, DECOMB_AXES))}",
             run_id=RUN_ID,
             n_ranks=size,
@@ -278,5 +266,6 @@ if __name__ == "__main__":
             comm_time=all_comm_times,
             flops=all_flops,
             lups=all_lops,
+            n_threads=THREADS,
         )
     
