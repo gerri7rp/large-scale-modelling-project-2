@@ -43,9 +43,9 @@ def is_solution_correct(matrix: np.array, atol) -> bool:
 
 
 def plot_saved_result_vs_analytical(
-    solution_path: str | Path,
+    solution_path: str,
     z: float = 0.5,
-    atol: float | None = None,
+    atol: float = None,
     show: bool = True,
 ):
     """Load a binary 3D result and plot a slice against the analytical solution.

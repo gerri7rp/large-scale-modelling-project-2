@@ -20,4 +20,8 @@ marius_playground.py
 results/my_results
 *.csv
 results/my_results
+<<<<<<< Updated upstream
 results/seqv_u_sols
+=======
+results/raw/u_solutions
+>>>>>>> Stashed changes

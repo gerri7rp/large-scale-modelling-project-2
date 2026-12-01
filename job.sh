@@ -5,8 +5,8 @@
 # LSF CONFIGURATION
 # --------------------------------------------------
 #BSUB -q hpc
-#BSUB -W 00:05
-#BSUB -M 4GB
+#BSUB -W 00:20
+#BSUB -M 40GB
 #BSUB -R "rusage[mem=4GB] select[model == XeonE5_2650v4]"
 #BSUB -oo Output_MB.%J.out
 #BSUB -eo Output_MB.%J.err
